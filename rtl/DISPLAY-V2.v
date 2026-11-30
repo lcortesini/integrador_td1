@@ -17,7 +17,7 @@ module Display(
 		seg=7'b1111111; 
 		
 		if(parpadeo && blink)
-			seg = 7'b11111111; //apago el display
+			seg = 7'b1111111; //apago el display
 		
 		else begin
 			case (piso)

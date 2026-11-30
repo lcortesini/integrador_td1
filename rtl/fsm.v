@@ -4,10 +4,16 @@ module fsm(
 	input clk,			  //Reloj de  mi máquina de estados
 	input p0,p1,p2,p3,     //Botonees de cada  piso
 	input fc0,fc1,fc2,fc3,  //Finales de carrera de cada piso
-	output reg[1:0] M,   //Motor [subir,bajar] (1-->Prendido, 0--->Apagado)
+	input pta,
+	input emerg,
+	output wire[1:0] M,   //Motor [subir,bajar] (1-->Prendido, 0--->Apagado)
 	 
 	output wire [6:0] seg,  //display 
-	output wire [3:0] an    //Display que se prendera en el baysys!!
+	output wire [3:0] an,   //Display que se prendera en el baysys!!
+	output wire buzzer,
+	output wire led_emerg,
+	output wire led_mov,
+	output wire led_stop
 	 );
 //
 	reg [25:0] contador = 0;
@@ -33,6 +39,16 @@ module fsm(
    
 //Estado Actual
    reg [3:0] state = PISO0;
+   reg [1:0] M_fsm = STP;
+
+//Lógica de Bloqueo combinacional
+   wire bloqueo = pta | emerg;
+   assign M = bloqueo ? STP : M_fsm;
+   assign buzzer    = emerg;
+   assign led_emerg = emerg;
+   assign led_mov   = (M != STP);
+   assign led_stop  = ((state == PISO0) || (state == PISO1) || (state == PISO2) || (state == PISO3)) && (M == STP) && !emerg; // Ver esta condicion
+
 //Divisor de frecuencias
 always @(posedge clk) begin
 	if(reset) 
@@ -53,13 +69,14 @@ always @(posedge clk) begin
    always@(posedge clk)
       if (reset) begin
          state <= PISO0;
-         M <= STP;
+         M_fsm <= STP;
 			piso_display <= 2'b00;
 			parpadeo <= 1'b0;
       end
       else
 			case (state)
             PISO0 : begin
+               if (!bloqueo) begin
                if (p0)
                   state <= PISO0;
                else if (p1)
@@ -70,11 +87,13 @@ always @(posedge clk) begin
                   state <= SUBIR3;
 					else						//SI NO SE PULSA NADA "MANTEGO EL PISO 0".
                   state <= PISO0;
-               M <= STP;
+               end
+               M_fsm <= STP;
 					piso_display <= 2'b00;
 					parpadeo <= 1'b0;
             end
             PISO1 : begin
+               if (!bloqueo) begin
                if (p0)
                   state <= BAJAR0;
                else if (p1)
@@ -85,11 +104,13 @@ always @(posedge clk) begin
                   state <= SUBIR3;
 					else						//SI NO SE PULSA NADA "MANTEGO EL PISO 1".
                   state <= PISO1;
-               M <= STP;
+               end
+               M_fsm <= STP;
 					piso_display <= 2'b01;
 					parpadeo <= 1'b0;
             end
 				PISO2 : begin
+               if (!bloqueo) begin
                if (p0)
                   state <= BAJAR0;
                else if (p1)
@@ -100,11 +121,13 @@ always @(posedge clk) begin
                   state <= SUBIR3;
 					else						//SI NO SE PULSA NADA "MANTEGO EL PISO 2".
                   state <= PISO2;
-               M <= STP;
+               end
+               M_fsm <= STP;
 					piso_display <= 2'b10;
 					parpadeo <= 1'b0;
             end
 				PISO3 : begin
+               if (!bloqueo) begin
                if (p0)
                   state <= BAJAR0;
                else if (p1)
@@ -115,7 +138,8 @@ always @(posedge clk) begin
                   state <= PISO3;
 					else						//SI NO SE PULSA NADA "MANTEGO EL PISO 3".
                   state <= PISO3;
-               M <= STP;
+               end
+               M_fsm <= STP;
 					piso_display <= 2'b11;
 					parpadeo <= 1'b0;
             end
@@ -127,7 +151,7 @@ always @(posedge clk) begin
                   state <= PISO1;
                else
                   state <= SUBIR1;
-               M <= UP;
+               M_fsm <= UP;
 					piso_display <= 2'b01; //(NO ES EL PISO ACTUAL ES EL PISO AL Q ESTAS MOVIENDOTE)
 					parpadeo <= 1'b1;
             end
@@ -136,7 +160,7 @@ always @(posedge clk) begin
                   state <= PISO2;
                else
                   state <= SUBIR2;
-               M <= UP;
+               M_fsm <= UP;
 					piso_display <= 2'b10;
 					parpadeo <= 1'b1;
             end
@@ -145,7 +169,7 @@ always @(posedge clk) begin
                   state <= PISO3;
                else
                   state <= SUBIR3;
-               M <= UP;
+               M_fsm <= UP;
 					piso_display <= 2'b11;
 					parpadeo <= 1'b1;
             end
@@ -154,7 +178,7 @@ always @(posedge clk) begin
                   state <= PISO0;
                else
                   state <= BAJAR0;
-               M <= DW;
+               M_fsm <= DW;
 					piso_display <= 2'b00;
 					parpadeo <= 1'b1;
             end
@@ -163,7 +187,7 @@ always @(posedge clk) begin
                   state <= PISO1;
                else
                   state <= BAJAR1;
-               M <= DW;
+               M_fsm <= DW;
 					piso_display <= 2'b01;
 					parpadeo <= 1'b1;
             end
@@ -172,13 +196,13 @@ always @(posedge clk) begin
                   state <= PISO2;
                else
                   state <= BAJAR2;
-               M <= DW;
+               M_fsm <= DW;
 					piso_display <= 2'b10;
 					parpadeo <= 1'b1;
             end
 				default: begin
 					state<=PISO1;
-					M<=STP;
+					M_fsm<=STP;
 					piso_display <= 2'b00;
 					parpadeo <= 1'b0;
 					
